@@ -3,6 +3,7 @@ package dbx
 import (
 	"context"
 	"database/sql"
+	"fmt"
 )
 
 // WrapTx ...
@@ -46,7 +47,43 @@ func (tx *wrapTx) QueryRow(ctx context.Context, query string, args ...any) Row {
 	return tx.tx.QueryRowContext(ctx, query, args...)
 }
 
-func convTxOptions(opts TxOptions) *sql.TxOptions {
-	// TODO: impl conversion
-	return &sql.TxOptions{}
+func convTxOptions(opts TxOptions) (*sql.TxOptions, error) {
+	var result sql.TxOptions
+
+	switch opts.Isolation {
+	case IsolationDefault:
+		result.Isolation = sql.LevelDefault
+	case IsolationReadUncommitted:
+		result.Isolation = sql.LevelReadUncommitted
+	case IsolationReadCommitted:
+		result.Isolation = sql.LevelReadCommitted
+	case IsolationRepeatableRead:
+		result.Isolation = sql.LevelRepeatableRead
+	case IsolationSerializable:
+		result.Isolation = sql.LevelSerializable
+	default:
+		return nil, fmt.Errorf(
+			"dbx: unsupported isolation level %q", opts.Isolation,
+		)
+	}
+
+	switch opts.AccessMode {
+	case AccessDefault, AccessReadWrite:
+		result.ReadOnly = false
+	case AccessReadOnly:
+		result.ReadOnly = true
+	default:
+		return nil, fmt.Errorf(
+			"dbx: unsupported access mode %q", opts.AccessMode,
+		)
+	}
+
+	if opts.DeferrableMode != DeferrableDefault {
+		return nil, fmt.Errorf(
+			"dbx: database/sql does not support deferrable mode %q",
+			opts.DeferrableMode,
+		)
+	}
+
+	return &result, nil
 }

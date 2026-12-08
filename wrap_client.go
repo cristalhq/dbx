@@ -30,7 +30,12 @@ func (c *wrapClient) Ping(ctx context.Context) error {
 }
 
 func (c *wrapClient) BeginTx(ctx context.Context, opts TxOptions) (Tx, error) {
-	tx, err := c.db.BeginTx(ctx, convTxOptions(opts))
+	txOpts, err := convTxOptions(opts)
+	if err != nil {
+		return nil, err
+	}
+
+	tx, err := c.db.BeginTx(ctx, txOpts)
 	if err != nil {
 		return nil, err
 	}
