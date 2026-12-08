@@ -71,7 +71,12 @@ func (c *wrapClient) Ping(ctx context.Context) error {
 }
 
 func (c *wrapClient) BeginTx(ctx context.Context, opts dbx.TxOptions) (dbx.Tx, error) {
-	tx, err := c.pool.BeginTx(ctx, convTxOptions(opts))
+	pgxOpts, err := convTxOptions(opts)
+	if err != nil {
+		return nil, err
+	}
+
+	tx, err := c.pool.BeginTx(ctx, pgxOpts)
 	if err != nil {
 		return nil, err
 	}
@@ -112,11 +117,16 @@ func (c *wrapConn) Ping(ctx context.Context) error {
 }
 
 func (c *wrapConn) BeginTx(ctx context.Context, opts dbx.TxOptions) (dbx.Tx, error) {
-	tx, err := c.conn.BeginTx(ctx, convTxOptions(opts))
+	pgxOpts, err := convTxOptions(opts)
 	if err != nil {
 		return nil, err
 	}
-	return &wrapTx{tx: tx}, err
+
+	tx, err := c.conn.BeginTx(ctx, pgxOpts)
+	if err != nil {
+		return nil, err
+	}
+	return &wrapTx{tx: tx}, nil
 }
 
 func (c *wrapConn) Exec(ctx context.Context, query string, args ...any) (dbx.Result, error) {
@@ -132,7 +142,7 @@ func (c *wrapConn) Query(ctx context.Context, query string, args ...any) (dbx.Ro
 	if err != nil {
 		return nil, err
 	}
-	return &wrapRows{rows: rows}, err
+	return &wrapRows{rows: rows}, nil
 }
 
 func (c *wrapConn) QueryRow(ctx context.Context, query string, args ...any) dbx.Row {
@@ -140,5 +150,6 @@ func (c *wrapConn) QueryRow(ctx context.Context, query string, args ...any) dbx.
 }
 
 func (c *wrapConn) Close() error {
-	return c.Close()
+	c.conn.Release()
+	return nil
 }
