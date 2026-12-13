@@ -3,6 +3,7 @@ package dbxpgx
 import (
 	"context"
 	"fmt"
+	"strings"
 
 	"github.com/cristalhq/dbx"
 	"github.com/jackc/pgx/v5/pgxpool"
@@ -15,18 +16,25 @@ type Config struct {
 	Password string
 	Database string
 
+	AppName string
+	MaxConn int
+
 	// TODO: add more fields supported by [pgxpool.ParseConfig]
 }
 
 func (cfg Config) AsConnStr() string {
+	escape := strings.NewReplacer(`\`, `\\`, "'", `\'`)
+	quote := func(value string) string {
+		return "'" + escape.Replace(value) + "'"
+	}
+
 	dsn := fmt.Sprintf(
-		"host=%s port=%s user=%s password=%s database=%s sslmode=disable",
-		cfg.Host,
-		cfg.Port,
-		cfg.Username,
-		cfg.Password,
-		cfg.Database,
+		"host=%s port=%s user=%s password=%s database=%s application_name=%s"+
+			" pool_max_conns=%d pool_min_conns=1 pool_max_conn_lifetime=30m pool_max_conn_idle_time=5m",
+		cfg.Host, cfg.Port, cfg.Username, quote(cfg.Password), cfg.Database,
+		cfg.AppName, cfg.MaxConn,
 	)
+
 	return dsn
 }
 
